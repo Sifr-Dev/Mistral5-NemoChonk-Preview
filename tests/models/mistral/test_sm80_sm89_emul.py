@@ -320,17 +320,24 @@ def test_min_capability_and_sm80_sm89_quant_method_routing(
 
     layer = _FakeRoutedLayer()
 
+    def _make_cfg(packed: bool):
+        cfg = cfg_cls(
+            is_checkpoint_mxfp8_serialized=True,
+            kv_cache_quant_algo=None,
+            exclude_modules=[],
+        )
+        cfg.packed_routed_experts = packed
+        return cfg
+
     for major, minor in ((8, 0), (8, 9)):
         monkeypatch.setattr(ml5_mxfp4, "current_platform", _fake_platform(major, minor))
-        cfg_online = cfg_cls()
-        cfg_online.packed_routed_experts = False
+        cfg_online = _make_cfg(packed=False)
         assert cfg_online.get_quant_method(layer, "model.layers.0.mlp.experts") == (
             "MistralHopperOnlineMxfp4MoEMethod",
             "fake_moe_cfg",
         )
 
-        cfg_packed = cfg_cls()
-        cfg_packed.packed_routed_experts = True
+        cfg_packed = _make_cfg(packed=True)
         assert cfg_packed.get_quant_method(layer, "model.layers.0.mlp.experts") == (
             "Mxfp4MoEMethod",
             "fake_moe_cfg",
@@ -338,8 +345,7 @@ def test_min_capability_and_sm80_sm89_quant_method_routing(
 
     # Blackwell (SM100) continues routing to CuTe-DSL MistralMxfp4Mxfp8BF16MoEMethod.
     monkeypatch.setattr(ml5_mxfp4, "current_platform", _fake_platform(10, 0))
-    cfg_sm100 = cfg_cls()
-    cfg_sm100.packed_routed_experts = True
+    cfg_sm100 = _make_cfg(packed=True)
     assert cfg_sm100.get_quant_method(layer, "model.layers.0.mlp.experts") == (
         "MistralMxfp4Mxfp8BF16MoEMethod",
         "fake_moe_cfg",
